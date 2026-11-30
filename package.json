@@ -1,6 +1,6 @@
 {
   "name": "dsh-content-width-ruler",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "DeepSeek Harness (desktop & web) plugin: show the conversation body width's offset from its default position while dragging the native width handles, with an optional snap step in Settings.",
   "keywords": [
     "dsh",
