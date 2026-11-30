@@ -1,5 +1,7 @@
 # dsh-content-width-ruler
 
+[![npm version](https://img.shields.io/npm/v/dsh-content-width-ruler.svg)](https://www.npmjs.com/package/dsh-content-width-ruler)
+
 > DeepSeek Harness（桌面版 / Web 版）插件：拖动会话正文宽度的原生拖拽条时，在指针旁显示正文边界相对默认宽度的实时读数。
 
 DSH 的正文宽度拖拽条本身无法显示宽度数值，用户无法判断边缘离默认位置是 4 px 还是 40 px，也不知道当前宽度在窗口缩放后是否还是刚才那个值。本插件在这套原生手势旁加了一个紧凑的读数方框——拖动时显示带符号、两位小数的位移（`0.00` 即默认宽度），并可在设置里选择位置吸附步长；不重新实现拖动，也不改变原生布局。拖动正文两侧的细拖拽条即可看到读数；设置入口在 **设置 → 通用设置 → 位置吸附**。
@@ -27,6 +29,12 @@ DSH 的正文宽度拖拽条本身无法显示宽度数值，用户无法判断�
 ### 安装（Installation）
 
 - **通过 DSH Desktop 安装**：打开侧栏 **插件** 页 → **添加插件** → **安装第三方插件**，输入 `dsh-content-width-ruler` 安装并启用。
+- **通过 npm 安装（CLI）**：
+
+  ```sh
+  dsh plugin --profile web add dsh-content-width-ruler@0.1.0
+  ```
+
 - **通过 GitHub 安装（CLI）**：
 
   ```sh
