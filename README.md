@@ -52,9 +52,9 @@ dsh plugin --profile web remove dsh-content-width-ruler
 ## Requirements
 
 - DeepSeek Harness 桌面版或 `dsh web`
-- 已验证：桌面版 `0.2.2-rc.5`（Windows 11，125% 显示缩放）；macOS / Linux 未单独实测
+- 已验证：桌面版 `0.2.2-rc.5`；
 - 依赖 DSH 内部契约（`[data-width-handle]`、`[data-conversation-content]`、`--dsh-chat-user-width` 等）；若升级后这些契约变化，读数会静默不显示，不会报错或影响原生拖动
 
 ## License
 
-MIT
+[MIT](LICENSE)
