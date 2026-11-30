@@ -12,7 +12,7 @@ DSH 的正文宽度拖拽条本身无法显示宽度数值，用户无法判断�
 - **不干扰原生交互**：覆盖层不接收指针事件，不吞点击与滚轮；仅吸附开启时松手写宽度偏好，卸载后完全恢复原生行为
 - **纯客户端实现**：无构建、无运行时依赖、无网络请求；宿主契约缺失时静默降级
 
-维护：[Bobnemimmi](https://github.com/Bobnemimmi) · 问题与反馈：[GitHub Issues](https://github.com/Bobnemimmi/dsh-content-width-ruler/issues)
+维护：[Bobnemimimmi](https://github.com/Bobnemimimmi) · 问题与反馈：[GitHub Issues](https://github.com/Bobnemimimmi/dsh-content-width-ruler/issues)
 
 ## Preview
 
