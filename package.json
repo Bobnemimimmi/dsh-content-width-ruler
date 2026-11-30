@@ -1,0 +1,54 @@
+{
+  "name": "dsh-content-width-ruler",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness (desktop & web) plugin: show the conversation body width's offset from its default position while dragging the native width handles, with an optional snap step in Settings.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "web",
+    "ui",
+    "conversation",
+    "content-width",
+    "ruler"
+  ],
+  "homepage": "https://github.com/Bobnemimimmi/dsh-content-width-ruler#readme",
+  "bugs": {
+    "url": "https://github.com/Bobnemimimmi/dsh-content-width-ruler/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bobnemimimmi/dsh-content-width-ruler.git"
+  },
+  "license": "MIT",
+  "author": "Bobnemimmi <haoran020924@gmail.com>",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}
