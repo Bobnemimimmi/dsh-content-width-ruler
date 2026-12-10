@@ -24,7 +24,7 @@ DSH 的正文宽度拖拽条本身无法显示宽度数值，用户无法判断�
 - **通过 npm 安装（CLI）**：
 
   ```sh
-  dsh plugin --profile web add dsh-content-width-ruler@0.2.2
+  dsh plugin --profile web add dsh-content-width-ruler@0.2.3
   ```
 
 - **通过 GitHub 安装（CLI）**：

@@ -161,14 +161,22 @@ window.__ModuleLoader__.load({
         const live = border;
         const natural = SIDEBAR_DEFAULT;
         const displacement = live - natural;
+        // The left sidebar's movable edge is its right border: growing the
+        // column moves that edge right, so a wider-than-default sidebar points
+        // right (mirrors the content handles, where the arrow follows the
+        // dragged edge's physical movement).
         const direction =
-          Math.abs(displacement) < 0.005 ? null : displacement > 0 ? 'left' : 'right';
+          Math.abs(displacement) < 0.005 ? null : displacement > 0 ? 'right' : 'left';
         return { border, live, natural, displacement, direction };
       }
       const live = snapshot.viewport - border;
       const natural = rightbarDefault(snapshot.viewport);
       const displacement = live - natural;
-      const direction = Math.abs(displacement) < 0.005 ? null : displacement > 0 ? 'right' : 'left';
+      // The right sidebar's movable edge is its left border: growing the
+      // column moves that edge left, so a wider-than-default sidebar points
+      // left (same "arrow follows the dragged edge" rule as the content side).
+      const direction =
+        Math.abs(displacement) < 0.005 ? null : displacement > 0 ? 'left' : 'right';
       return { border, live, natural, displacement, direction };
     }
 

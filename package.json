@@ -1,6 +1,6 @@
 {
   "name": "dsh-content-width-ruler",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "DeepSeek Harness (desktop & web) plugin: live readout of the conversation body width and of the left/right sidebar widths relative to their native defaults while dragging the native handles, with an optional snap step for the conversation body.",
   "keywords": [
     "dsh",
