@@ -24,7 +24,7 @@ DSH 的正文宽度拖拽条本身无法显示宽度数值，用户无法判断�
 - **通过 npm 安装（CLI）**：
 
   ```sh
-  dsh plugin --profile web add dsh-content-width-ruler@0.2.3
+  dsh plugin --profile web add dsh-content-width-ruler@0.2.4
   ```
 
 - **通过 GitHub 安装（CLI）**：
@@ -52,7 +52,7 @@ dsh plugin --profile web remove dsh-content-width-ruler
 ## Requirements
 
 - DeepSeek Harness 桌面版或 `dsh web`
-- 已验证：桌面版 `0.2.2-rc.5` 与 Web 版（`dsh web`，同一版本）均通过手动测试；
+- 已验证：DSH `0.4.0-rc.2`（隔离 `dsh web` 实例）与 `0.2.2-rc.5`（桌面版 / Web 版）均通过手动测试；
 - 依赖 DSH 内部契约（`[data-width-handle]`、`[data-conversation-content]`、`[data-side="sidebar"]`、`[data-side="rightbar"]`、`--dsh-chat-user-width` 等）；若升级后这些契约变化，读数会静默不显示，不会报错或影响原生拖动
 
 ## Preview

@@ -4,9 +4,10 @@ window.__ModuleLoader__.load({
     const React = require('react');
     const h = React.createElement;
 
-    // ---- Native conversation content-width rules (DSH 0.2.2-rc.5) ----
+    // ---- Native conversation content-width rules (DSH 0.4.0-rc.2) ----
     const DEFAULT_MIN = 680;
     const DEFAULT_MAX = 920;
+    const DEFAULT_MAX_AXIS_ON_BODY = 880;
     const DEFAULT_RATIO = 0.64;
     const PREF_MIN = 640;
     const EDGE_BUDGET = 176;
@@ -34,6 +35,9 @@ window.__ModuleLoader__.load({
     // Native content-width preference (read on release when snapping is on).
     const HOST_WIDTH_KEY = 'dsh.conversation.contentWidth';
     const HOST_WIDTH_VAR = '--dsh-chat-user-width';
+    const COLUMN_WIDTH_VAR = '--dsh-conversation-column-width';
+    const CONTENT_WIDTH_RESOLVED_VAR = '--dsh-chat-content-width-resolved';
+    const END_INSET_VAR = '--dsh-chat-end-inset';
 
     const SNAP_KEY = 'dsh-content-width-ruler.snapStep';
     const SNAP_DEFAULT = 2;
@@ -47,8 +51,9 @@ window.__ModuleLoader__.load({
 
     const snapState = { value: null, listeners: new Set() };
 
-    function defaultWidth(columnWidth) {
-      return Math.max(DEFAULT_MIN, Math.min(columnWidth * DEFAULT_RATIO, DEFAULT_MAX));
+    function defaultWidth(columnWidth, axisOnBody = false) {
+      const cap = axisOnBody ? DEFAULT_MAX_AXIS_ON_BODY : DEFAULT_MAX;
+      return Math.max(DEFAULT_MIN, Math.min(columnWidth * DEFAULT_RATIO, cap));
     }
 
     function maxDraggedWidth(columnWidth) {
@@ -69,18 +74,48 @@ window.__ModuleLoader__.load({
       return Math.max(RIGHTBAR_MIN, Math.round(viewportWidth * RIGHTBAR_DEFAULT_RATIO));
     }
 
-    function storedWidth(body) {
-      const holder = body.parentElement || body;
-      const raw = holder.style.getPropertyValue(HOST_WIDTH_VAR);
-      const value = Number.parseFloat(raw);
-      return Number.isFinite(value) && value > 0 ? value : null;
+    /**
+     * DSH 0.4.0 moved the width axis onto the Conversation body itself: the
+     * column width and the user-width preference are inline properties of the
+     * body (registered without inheritance) instead of the column wrapper.
+     */
+    function usesBodyAxis(body) {
+      return (
+        body.style.getPropertyValue(COLUMN_WIDTH_VAR) !== '' ||
+        body.style.getPropertyValue(HOST_WIDTH_VAR) !== ''
+      );
     }
 
-    function currentWidth(body) {
+    /** Content-width change per pixel of pointer travel (DSH 0.4.0+). */
+    function widthPerPixel(body, axisOnBody) {
+      if (!axisOnBody) return 2;
+      const scrollport = body.querySelector('[data-conversation-scroll]');
+      if (!scrollport) return 2;
+      return Number.parseFloat(getComputedStyle(scrollport).paddingInlineEnd) > 0 ? 1 : 2;
+    }
+
+    /** End reserve inset (px) that shifts the centered column, 0 in old DSH. */
+    function readEndInset(body) {
+      const value = Number.parseFloat(getComputedStyle(body).getPropertyValue(END_INSET_VAR));
+      return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+
+    function storedWidth(body) {
+      const holders = [body, body.parentElement];
+      for (const holder of holders) {
+        if (!holder) continue;
+        const raw = holder.style.getPropertyValue(HOST_WIDTH_VAR);
+        const value = Number.parseFloat(raw);
+        if (Number.isFinite(value) && value > 0) return value;
+      }
+      return null;
+    }
+
+    function currentWidth(body, axisOnBody) {
       const column = body.offsetWidth;
       const stored = storedWidth(body);
       if (stored !== null) return clampDraggedWidth(stored, column);
-      return defaultWidth(column);
+      return defaultWidth(column, axisOnBody);
     }
 
     /** Read the persisted snap step, tolerating missing or foreign values. */
@@ -117,33 +152,33 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Width a content drag would render at the current pointer X. Snapping on:
-     * the width follows the step grid. Snapping off: the width stays continuous
-     * except for a small magnet that holds the edge on the default width (0.00).
+     * Width a content drag currently renders at. The cursor width advances by
+     * `outward * scale` per pointer pixel exactly like the native handle:
+     * scale is 2 in the centered layout and 1 while the scrollport reserves an
+     * end inset. Snapping on: the width follows the step grid. Snapping off:
+     * the width stays continuous except for a small magnet on the default width.
      */
-    function dragGeometry(snapshot, clientX) {
-      const deltaX = clientX - snapshot.originX;
-      const moved = deltaX !== 0;
-      const outward = snapshot.side === 'right' ? deltaX : -deltaX;
-      const natural = defaultWidth(snapshot.column);
-      const intended = snapshot.base + outward * 2;
-      const raw = clampDraggedWidth(intended, snapshot.column);
+    function dragGeometry(snapshot) {
+      const column = snapshot.column;
+      const scale = snapshot.scale;
+      const natural = defaultWidth(column, snapshot.bodyAxis);
+      const raw = clampDraggedWidth(snapshot.widthCursor, column);
       const clampedEdge =
-        intended > maxDraggedWidth(snapshot.column) + 0.001
+        snapshot.widthCursor > maxDraggedWidth(column) + 0.001
           ? 'max'
-          : intended < PREF_MIN - 0.001
+          : snapshot.widthCursor < PREF_MIN - 0.001
             ? 'min'
             : null;
       let width = raw;
       let magnet = false;
-      if (moved && snapshot.snap > 0) {
-        const snapped = snapDisplacement((raw - natural) / 2, snapshot.snap);
-        width = clampDraggedWidth(natural + snapped * 2, snapshot.column);
-      } else if (moved && Math.abs((raw - natural) / 2) <= ZERO_MAGNET) {
+      if (snapshot.moved && snapshot.snap > 0) {
+        const snapped = snapDisplacement((raw - natural) / scale, snapshot.snap);
+        width = clampDraggedWidth(natural + snapped * scale, column);
+      } else if (snapshot.moved && Math.abs((raw - natural) / scale) <= ZERO_MAGNET) {
         width = natural;
         magnet = true;
       }
-      return { width, natural, raw, moved, magnet, clampedEdge };
+      return { width, natural, raw, moved: snapshot.moved, magnet, clampedEdge, scale };
     }
 
     /**
@@ -195,6 +230,19 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * DSH 0.4.0+ renders the transcript from `--dsh-chat-content-width-resolved`.
+     * Overriding that inline on the body wins over the native handle's raw
+     * `--dsh-chat-user-width` writes without racing its rAF frames.
+     */
+    function applyAxisOverride(body, width) {
+      body.style.setProperty(CONTENT_WIDTH_RESOLVED_VAR, `${width}px`);
+    }
+
+    function releaseAxisOverride(body) {
+      body.style.removeProperty(CONTENT_WIDTH_RESOLVED_VAR);
+    }
+
+    /**
      * Frame-wide readout. It stays mounted so a drag frame only mutates the
      * existing nodes: no forced layout reads and no React renders per frame.
      */
@@ -240,7 +288,8 @@ window.__ModuleLoader__.load({
             box.removeAttribute('data-clamped');
           }
           if (current && current.kind === 'content' && !options.keepHostOverride) {
-            resetHostWidth(current.body);
+            if (current.bodyAxis) releaseAxisOverride(current.body);
+            else resetHostWidth(current.body);
           }
         };
 
@@ -260,23 +309,22 @@ window.__ModuleLoader__.load({
           let clamped = null;
 
           if (drag.kind === 'content') {
-            const { side, centerX, bodyWidth, body } = drag;
-            const { width, natural, moved, magnet, clampedEdge } = dragGeometry(
-              drag,
-              pointer.x,
-            );
+            const { side, centerX, bodyWidth, body, scale, bodyAxis } = drag;
+            const { width, natural, moved, magnet, clampedEdge } = dragGeometry(drag);
             clamped = moved && clampedEdge ? clampedEdge : null;
             const override = moved && (drag.snap > 0 || magnet);
             if (override) {
               if (drag.appliedWidth !== width) {
-                applyHostWidth(body, width);
+                if (bodyAxis) applyAxisOverride(body, width);
+                else applyHostWidth(body, width);
                 drag.appliedWidth = width;
               }
             } else if (drag.appliedWidth !== null) {
-              resetHostWidth(body);
+              if (bodyAxis) releaseAxisOverride(body);
+              else resetHostWidth(body);
               drag.appliedWidth = null;
             }
-            const displacement = (width - natural) / 2;
+            const displacement = (width - natural) / scale;
             distance = quantize(Math.abs(displacement));
             direction =
               distance < 0.005
@@ -293,13 +341,20 @@ window.__ModuleLoader__.load({
             if (jumped && (drag.snap > 0 || magnetFlipped)) pulseChip();
             drag.lastShown = distance;
             drag.lastMagnet = magnet;
-            // The native strip is centered 24px outside the content column and
-            // grows inward from there, so its center is analytic from the width.
-            const gutter = Math.max(0, Math.min(10, (bodyWidth - width) / 2 - 48));
+            // The native strips sit 24px outside the content column and shift
+            // with the end reserve; each side's strip grows inward from there.
+            // The reserve can appear or vanish mid-drag (that is also what flips
+            // the native scale between 1 and 2), so read it on every frame.
+            const endInset = readEndInset(body);
+            drag.endInset = endInset;
+            const gutter =
+              side === 'left'
+                ? Math.max(0, Math.min(10, (bodyWidth - endInset - width) / 2 - 48))
+                : Math.max(0, Math.min(10, (bodyWidth + endInset - width) / 2 - 48));
             const x =
               side === 'left'
-                ? centerX - width / 2 - 24 - gutter / 2
-                : centerX + width / 2 + 24 + gutter / 2;
+                ? centerX - endInset / 2 - width / 2 - 24 - gutter / 2
+                : centerX - endInset / 2 + width / 2 + 24 + gutter / 2;
             const left = Math.min(Math.max(x, 44), Math.max(44, window.innerWidth - 44));
             const top = Math.min(
               Math.max(window.innerHeight / 2, 20),
@@ -393,6 +448,7 @@ window.__ModuleLoader__.load({
             drag.column = drag.body.offsetWidth;
             drag.centerX = rect.left + rect.width / 2;
             drag.bodyWidth = rect.width;
+            drag.endInset = readEndInset(drag.body);
           } else {
             drag.viewport = drag.frame.getBoundingClientRect().width;
           }
@@ -406,13 +462,18 @@ window.__ModuleLoader__.load({
         const finalizeSnappedWidth = (width, snapshot) => {
           window.setTimeout(() => {
             try {
-              const parent = snapshot.body.parentElement;
-              if (parent) parent.style.setProperty(HOST_WIDTH_VAR, `${width}px`);
+              if (snapshot.bodyAxis) {
+                snapshot.body.style.setProperty(HOST_WIDTH_VAR, `${width}px`);
+              } else {
+                const parent = snapshot.body.parentElement;
+                if (parent) parent.style.setProperty(HOST_WIDTH_VAR, `${width}px`);
+              }
               window.localStorage.setItem(HOST_WIDTH_KEY, String(width));
             } catch (error) {
               // If storage is unavailable the rendered width still snaps.
             }
-            resetHostWidth(snapshot.body);
+            if (snapshot.bodyAxis) releaseAxisOverride(snapshot.body);
+            else resetHostWidth(snapshot.body);
           }, 0);
         };
 
@@ -423,13 +484,18 @@ window.__ModuleLoader__.load({
         const finalizeDefaultWidth = (snapshot) => {
           window.setTimeout(() => {
             try {
-              const parent = snapshot.body.parentElement;
-              if (parent) parent.style.removeProperty(HOST_WIDTH_VAR);
+              if (snapshot.bodyAxis) {
+                snapshot.body.style.removeProperty(HOST_WIDTH_VAR);
+              } else {
+                const parent = snapshot.body.parentElement;
+                if (parent) parent.style.removeProperty(HOST_WIDTH_VAR);
+              }
               window.localStorage.removeItem(HOST_WIDTH_KEY);
             } catch (error) {
               // If storage is unavailable the rendered width still resets.
             }
-            resetHostWidth(snapshot.body);
+            if (snapshot.bodyAxis) releaseAxisOverride(snapshot.body);
+            else resetHostWidth(snapshot.body);
           }, 0);
         };
 
@@ -446,18 +512,26 @@ window.__ModuleLoader__.load({
             if (side !== 'left' && side !== 'right') return;
             if (!isVisible(contentHandle)) return;
             const bodyRect = body.getBoundingClientRect();
-            resetHostWidth(body);
+            const bodyAxis = usesBodyAxis(body);
+            if (!bodyAxis) resetHostWidth(body);
+            const base = currentWidth(body, bodyAxis);
             drag = {
               kind: 'content',
               side,
               handle: contentHandle,
               body,
-              base: currentWidth(body),
+              bodyAxis,
+              base,
+              widthCursor: base,
+              lastPointerX: event.clientX,
+              moved: false,
               originX: event.clientX,
               pointerId: event.pointerId,
               column: body.offsetWidth,
               centerX: bodyRect.left + bodyRect.width / 2,
               bodyWidth: bodyRect.width,
+              endInset: readEndInset(body),
+              scale: widthPerPixel(body, bodyAxis),
               snap: getSnapStep(),
               appliedWidth: null,
               lastShown: null,
@@ -496,12 +570,30 @@ window.__ModuleLoader__.load({
           schedule();
         };
 
+        /**
+         * Advance the raw width cursor like the native handle: each pointer
+         * move adds outward travel times the live scale (2 centered, 1 with an
+         * end reserve). The cursor stays unclamped; dragGeometry resolves it.
+         */
+        const advanceContentCursor = (current, clientX) => {
+          if (current.kind !== 'content') return;
+          const delta = clientX - current.lastPointerX;
+          if (delta === 0) return;
+          current.lastPointerX = clientX;
+          const scale = widthPerPixel(current.body, current.bodyAxis);
+          current.scale = scale;
+          const outward = current.side === 'right' ? delta : -delta;
+          current.widthCursor += outward * scale;
+          if (clientX !== current.originX) current.moved = true;
+        };
+
         const onPointerMove = (event) => {
           if (!drag || event.pointerId !== drag.pointerId) return;
           if (event.buttons === 0) {
             stop();
             return;
           }
+          if (drag.kind === 'content') advanceContentCursor(drag, event.clientX);
           pointer = { x: event.clientX, y: event.clientY };
           schedule();
         };
@@ -513,8 +605,9 @@ window.__ModuleLoader__.load({
             stop();
             return;
           }
-          const moved = event.clientX !== current.originX;
-          const geometry = moved ? dragGeometry(current, event.clientX) : null;
+          advanceContentCursor(current, event.clientX);
+          const moved = current.moved;
+          const geometry = moved ? dragGeometry(current) : null;
           const magnetRelease = Boolean(geometry && geometry.magnet);
           stop({ keepHostOverride: moved && (current.snap > 0 || magnetRelease) });
           if (!moved || !geometry) return;
